@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+target/
+*.pdb
+*.part.mp4
+
+# IDE / tooling
+.vs/
+.idea/
+*.user
+
+# Runtime files
+config.json
+clipstrap.log
+ring/
+ring-nocursor/

@@ -4,12 +4,23 @@ Shadow-buffer game clipper for Windows. It keeps the last N seconds of the scree
 
 Two buffers run side by side, one with the mouse pointer burned in and one without, so the key you press decides whether the clip has a cursor.
 
+## Download
+
+The built apps are in the repo:
+
+| version | language | app |
+| --- | --- | --- |
+| **ClipStrap (C#)** | C# (.NET 8, WinForms) | [`ClipStrap(C#)/dist/ClipStrap.exe`](ClipStrap(C%23)/dist/ClipStrap.exe) |
+| **ClipStrap (Rust)** | Rust (Win32, no GUI framework) | [`ClipStrap(Rust)/dist/ClipStrap.exe`](ClipStrap(Rust)/dist/ClipStrap.exe) |
+
+Both are self-contained single files. You need ffmpeg on PATH or next to the exe.
+
 ## Versions
 
 | folder | language | status |
 | --- | --- | --- |
-| `ClipStrapV3` | C# (.NET 8, WinForms) | stable |
-| `ClipStrapV4` | Rust (Win32, no GUI framework) | port of V3 |
+| `ClipStrap(C#)` | C# (.NET 8, WinForms) | stable |
+| `ClipStrap(Rust)` | Rust (Win32, no GUI framework) | port of the C# version |
 
 Both versions have the same features:
 
@@ -20,29 +31,29 @@ Both versions have the same features:
 - **Watermark** - custom image, placed and resized in the app.
 - **Audio source** - any ffmpeg dshow device.
 - **Dark custom-drawn settings window and tray menu.**
-- Config, watermark and sound live in `%APPDATA%\ClipStrap`, so settings carry over between V3 and V4.
+- Config, watermark and sound live in `%APPDATA%\ClipStrap`, so settings carry over between C# and Rust.
 
 ## Requirements
 
 - Windows 10/11 x64.
 - ffmpeg 5.0+ with `ddagrab` on PATH, or `ffmpeg.exe` next to `ClipStrap.exe`. `winget install Gyan.FFmpeg` is enough.
-- To build V3: .NET 8 SDK.
-- To build V4: Rust toolchain (`cargo`).
+- To build the C# version: .NET 8 SDK.
+- To build the Rust version: Rust toolchain (`cargo`).
 
 ## Build
 
-V3:
+C#:
 
 ```powershell
-cd ClipStrapV3
+cd "ClipStrap(C#)"
 .\build.ps1                # -> dist\ClipStrap.exe
 .\build.ps1 -SkipPublish   # build only
 ```
 
-V4:
+Rust:
 
 ```powershell
-cd ClipStrapV4
+cd "ClipStrap(Rust)"
 .\build.ps1                # -> dist\ClipStrap.exe
 # or: cargo build --release
 ```
@@ -56,20 +67,6 @@ ClipStrap.exe --settings
 
 `--selftest` probes encoders, starts the buffers, saves a clip, and writes a report. `--settings` opens the settings window alone.
 
-## Push this folder to GitHub
-
-The folder is already a git repository with one commit. To publish it:
-
-```bash
-cd ClipStrap
-git remote add origin https://github.com/<your-username>/ClipStrap.git
-git push -u origin main
-```
-
-Create an empty repository named `ClipStrap` on GitHub first (no README, no .gitignore, no license).
-
-You can also use **Import repository** on GitHub, but that needs a hosted git URL. For a local folder, `git push` is the direct way.
-
 ## Files the app writes
 
 - `%APPDATA%\ClipStrap\config.json` - settings and the resolved encoder.
@@ -80,4 +77,4 @@ You can also use **Import repository** on GitHub, but that needs a hosted git UR
 - `%APPDATA%\ClipStrap\clipstrap.log` - log.
 - `%USERPROFILE%\Videos\ClipStrap\` - finished clips.
 
-See `ClipStrapV3/README.md` for full feature and settings details.
+See `ClipStrap(C#)/README.md` for full feature and settings details.
