@@ -54,9 +54,11 @@ second pipeline stops, at the cost of `F7` refusing to save.
   first launch and remembering the one that worked.
 - No frame queue: `-filter_threads 1 -async_depth 1 -bf 0` keeps the encoder pipeline shallow, which
   is also what makes segment splices exact.
-- Window mode (`Capture area: Roblox window only`) captures just the Roblox client region straight
-  from the GPU, so it encodes ~4x fewer pixels than the full desktop and the clip has no Discord or
-  browser in it. It follows the window when you move it.
+- Window mode (`Capture area: Roblox window only`) uses ffmpeg's `gfxcapture` (Windows Graphics
+  Capture) to read the Roblox window's own surface. The clip has only Roblox even when other windows
+  cover it, or when Roblox is borderless fullscreen and you alt-tab. This needs an ffmpeg with the
+  `gfxcapture` filter (8.0+; 9.x checked). On an older ffmpeg it falls back to cropping the desktop
+  to the Roblox window rectangle, where overlapping windows can show up.
 - If the app dies, a kill-on-close job object takes ffmpeg with it. No orphan capture process.
 
 Measured on the machine this was built on: 8 logical cores, Intel UHD, 1366x768, 60 fps, QSV,
@@ -79,7 +81,8 @@ fallback. Clip saving is a stream copy: no re-encode, ~150 ms, +0 MB sustained.
 
 - Windows 10/11 x64.
 - ffmpeg with `ddagrab` (5.0+) on PATH, or drop `ffmpeg.exe` next to `ClipStrap.exe`.
-  `winget install Gyan.FFmpeg` is enough. The GPU encoder itself comes from the driver.
+  Window-only mode needs an ffmpeg with `gfxcapture` (8.0+). `winget install Gyan.FFmpeg` is enough.
+  The GPU encoder itself comes from the driver.
 
 ## Settings
 

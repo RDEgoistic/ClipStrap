@@ -148,6 +148,17 @@ internal static class Ffmpeg
         return null;
     }
 
+    static bool? _gfxCaptureCache;
+
+    /// <summary>True when this ffmpeg has the gfxcapture filter (Windows Graphics Capture, per-window).</summary>
+    public static bool HasGfxCapture(string exe)
+    {
+        if (_gfxCaptureCache.HasValue) return _gfxCaptureCache.Value;
+        var (_, output) = Run(exe, new List<string> { "-hide_banner", "-filters" }, 20000);
+        _gfxCaptureCache = Regex.IsMatch(output, @"\bgfxcapture\b");
+        return _gfxCaptureCache.Value;
+    }
+
     public static bool HasDesktopDuplication(string exe)
     {
         var (ok, _) = Run(exe, new List<string>

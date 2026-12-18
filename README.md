@@ -25,7 +25,7 @@ Both are self-contained single files. You need ffmpeg on PATH or next to the exe
 Both versions have the same features:
 
 - **Hotkeys** - save with cursor, save without cursor, start/stop recording. All rebindable in Settings.
-- **Capture area** - full display, or Roblox window only. If window mode is selected and no Roblox window is open, the app shows `Roblox Not Found` and starts when the window appears.
+- **Capture area** - full display, or Roblox window only. Window mode uses Windows Graphics Capture (`gfxcapture` in ffmpeg 8.0+), so clips show only the Roblox window, even when other windows cover it. If window mode is selected and no Roblox window is open, the app shows `Roblox Not Found` and starts when the window appears.
 - **Encoders** - hardware NVENC / AMF / QSV, fallback to x264 on one thread. Auto-detected at first launch.
 - **Ring buffers on disk** - low RAM use, fast stream-copy clip save.
 - **Watermark** - custom image, placed and resized in the app.
@@ -36,7 +36,7 @@ Both versions have the same features:
 ## Requirements
 
 - Windows 10/11 x64.
-- ffmpeg 5.0+ with `ddagrab` on PATH, or `ffmpeg.exe` next to `ClipStrap.exe`. `winget install Gyan.FFmpeg` is enough.
+- ffmpeg 5.0+ with `ddagrab` on PATH, or `ffmpeg.exe` next to `ClipStrap.exe`. `winget install Gyan.FFmpeg` is enough. For true window-only capture, use ffmpeg 8.0+ with `gfxcapture`.
 - To build the C# version: .NET 8 SDK.
 - To build the Rust version: Rust toolchain (`cargo`).
 

@@ -24,6 +24,7 @@ pub struct CaptureRegion {
     pub height: i32,
     pub output_index: i32,
     pub from_window: bool,
+    pub hwnd: u64,
 }
 
 impl std::fmt::Display for CaptureRegion {
@@ -56,6 +57,7 @@ fn full_region(index: usize, screens: &[native::Screen]) -> CaptureRegion {
         height: full.height & !1,
         output_index: index as i32,
         from_window: false,
+        hwnd: 0,
     }
 }
 
@@ -88,11 +90,6 @@ pub fn resolve(cfg: &AppConfig) -> Resolved {
             h = h.min(screen.height - y);
 
             if w >= 160 && h >= 120 {
-                let note = if w >= screen.width - 2 && h >= screen.height - 2 {
-                    "Roblox window fills the display, so the clip shows the whole display".to_string()
-                } else {
-                    String::new()
-                };
                 return Resolved {
                     region: CaptureRegion {
                         x: x & !1,
@@ -101,8 +98,9 @@ pub fn resolve(cfg: &AppConfig) -> Resolved {
                         height: h & !1,
                         output_index: index as i32,
                         from_window: true,
+                        hwnd: hwnd as usize as u64,
                     },
-                    note,
+                    note: String::new(),
                     roblox_found: true,
                 };
             }
@@ -127,6 +125,7 @@ struct Inner {
     proc: Option<Child>,
     region: CaptureRegion,
     use_dda: bool,
+    use_gfx: bool,
     recording_process: bool,
     target_missing: bool,
     profile: EncoderProfile,
@@ -175,8 +174,10 @@ impl CaptureEngine {
                     height: 720,
                     output_index: 0,
                     from_window: false,
+                    hwnd: 0,
                 },
                 use_dda: true,
+                use_gfx: false,
                 recording_process: false,
                 target_missing: false,
                 profile: EncoderProfile {
@@ -370,6 +371,15 @@ impl CaptureEngine {
     fn video_input_args(&self, cfg: &AppConfig, inner: &Inner) -> Vec<String> {
         let region = inner.region;
         let mouse = if self.draw_cursor { "1" } else { "0" };
+        // gfxcapture uses Windows Graphics Capture: it reads the window's own surface, so the
+        // clip holds only Roblox even when other windows cover it or Roblox is borderless fullscreen.
+        if inner.use_gfx && region.from_window && region.hwnd != 0 {
+            let spec = format!(
+                "gfxcapture=hwnd={}:capture_cursor={}:max_framerate={},fps={}",
+                region.hwnd, mouse, cfg.fps, cfg.fps
+            );
+            return vec!["-f".into(), "lavfi".into(), "-i".into(), spec];
+        }
         if inner.use_dda {
             let spec = format!(
                 "ddagrab=output_idx={}:framerate={}:draw_mouse={}:video_size={}x{}:offset_x={}:offset_y={}",
@@ -485,6 +495,7 @@ impl CaptureEngine {
     pub fn start_buffer(&self) -> Result<(), String> {
         self.ensure_profile();
         let use_dda = ffmpeg::has_desktop_duplication(&self.ffmpeg);
+        let use_gfx = use_dda && ffmpeg::has_gfx_capture(&self.ffmpeg);
         let cfg = self.cfg.lock().unwrap().clone();
 
         let mut inner = self.inner.lock().unwrap();
@@ -497,6 +508,7 @@ impl CaptureEngine {
         }
         inner.recording_process = false;
         inner.use_dda = use_dda;
+        inner.use_gfx = use_gfx;
 
         if cfg.capture_mode == "window" && !resolved.region.from_window {
             // Window mode must never fall back to the whole display.
@@ -517,13 +529,14 @@ impl CaptureEngine {
         }
         let profile = inner.profile.clone();
         let region = inner.region;
+        let gfx = inner.use_gfx && region.from_window;
         drop(inner);
         (self.log)(format!(
             "buffer running: {} {} at {} fps using {}, cursor {}",
             profile,
             region,
             cfg.fps,
-            if use_dda { "ddagrab" } else { "gdigrab" },
+            if gfx { "gfxcapture" } else if use_dda { "ddagrab" } else { "gdigrab" },
             if self.draw_cursor { "on" } else { "off" }
         ));
         Ok(())
@@ -531,11 +544,15 @@ impl CaptureEngine {
 
     pub fn start_recording(&self) -> Result<(), String> {
         self.ensure_profile();
+        let use_dda = ffmpeg::has_desktop_duplication(&self.ffmpeg);
+        let use_gfx = use_dda && ffmpeg::has_gfx_capture(&self.ffmpeg);
         let cfg = self.cfg.lock().unwrap().clone();
 
         let mut inner = self.inner.lock().unwrap();
         Self::stop_locked(&mut inner);
         Self::reset_directory(&self.record_dir);
+        inner.use_dda = use_dda;
+        inner.use_gfx = use_gfx;
         let resolved = resolve(&cfg);
         inner.region = resolved.region;
         if !resolved.note.is_empty() {

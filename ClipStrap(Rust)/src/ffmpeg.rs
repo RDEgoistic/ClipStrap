@@ -249,6 +249,33 @@ pub fn frame_size(exe: &str, file: &str) -> Option<(i32, i32)> {
     find_video_dimensions(&output)
 }
 
+/// True when this ffmpeg has the gfxcapture filter (Windows Graphics Capture, per-window).
+pub fn has_gfx_capture(exe: &str) -> bool {
+    let cache = ENCODER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = format!("{}|gfxcapture", exe);
+    if let Ok(map) = cache.lock() {
+        if let Some(set) = map.get(&key) {
+            return set.contains("yes");
+        }
+    }
+    let args: Vec<String> = ["-hide_banner", "-filters"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let (_, output) = run(exe, &args, 20000);
+    let found = output.lines().any(|line| {
+        line.split_whitespace().any(|token| token == "gfxcapture")
+    });
+    let mut set = HashSet::new();
+    if found {
+        set.insert("yes".to_string());
+    }
+    if let Ok(mut map) = cache.lock() {
+        map.insert(key, set);
+    }
+    found
+}
+
 pub fn has_desktop_duplication(exe: &str) -> bool {
     let args: Vec<String> = [
         "-hide_banner",

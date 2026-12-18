@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace ClipStrap;
 
-internal readonly record struct CaptureRegion(int X, int Y, int Width, int Height, int OutputIndex, bool FromWindow = false)
+internal readonly record struct CaptureRegion(int X, int Y, int Width, int Height, int OutputIndex, bool FromWindow = false, long Hwnd = 0)
 {
     public override string ToString() => $"output {OutputIndex} {Width}x{Height}+{X}+{Y}{(FromWindow ? " (window)" : "")}";
 }
@@ -114,9 +114,7 @@ internal static class CaptureTarget
 
                 if (w >= 160 && h >= 120)
                 {
-                    if (w >= screen.Bounds.Width - 2 && h >= screen.Bounds.Height - 2)
-                        note = "Roblox window fills the display, so the clip shows the whole display";
-                    return new CaptureRegion(x & ~1, y & ~1, w & ~1, h & ~1, index, true);
+                    return new CaptureRegion(x & ~1, y & ~1, w & ~1, h & ~1, index, true, hwnd.ToInt64());
                 }
                 note = "Roblox window too small";
             }
@@ -142,6 +140,7 @@ internal sealed class CaptureEngine : IDisposable
     Process? _proc;
     CaptureRegion _region;
     bool _useDesktopDuplication = true;
+    bool _useGfxCapture;
     bool _recordingProcess;
     bool _targetMissing;
     readonly bool _drawCursor;
@@ -209,6 +208,7 @@ internal sealed class CaptureEngine : IDisposable
     {
         EnsureProfile();
         _useDesktopDuplication = Ffmpeg.HasDesktopDuplication(_ffmpeg);
+        _useGfxCapture = _useDesktopDuplication && Ffmpeg.HasGfxCapture(_ffmpeg);
 
         lock (_gate)
         {
@@ -234,7 +234,8 @@ internal sealed class CaptureEngine : IDisposable
                 _log("buffer start failed: " + error + " :: " + TailText());
                 return false;
             }
-            _log($"buffer running: {Profile} {_region} at {_cfg.Fps} fps using {(_useDesktopDuplication ? "ddagrab" : "gdigrab")}, cursor {(_drawCursor ? "on" : "off")}");
+            string backend = _useGfxCapture && _region.FromWindow ? "gfxcapture" : (_useDesktopDuplication ? "ddagrab" : "gdigrab");
+            _log($"buffer running: {Profile} {_region} at {_cfg.Fps} fps using {backend}, cursor {(_drawCursor ? "on" : "off")}");
             return true;
         }
     }
@@ -242,6 +243,8 @@ internal sealed class CaptureEngine : IDisposable
     public bool StartRecording(out string error)
     {
         EnsureProfile();
+        _useDesktopDuplication = Ffmpeg.HasDesktopDuplication(_ffmpeg);
+        _useGfxCapture = _useDesktopDuplication && Ffmpeg.HasGfxCapture(_ffmpeg);
 
         lock (_gate)
         {
@@ -433,6 +436,14 @@ internal sealed class CaptureEngine : IDisposable
     {
         var region = _region;
         int mouse = _drawCursor ? 1 : 0;
+
+        // gfxcapture uses Windows Graphics Capture: it reads the window's own surface, so the
+        // clip holds only Roblox even when other windows cover it or Roblox is borderless fullscreen.
+        if (_useGfxCapture && region.FromWindow && region.Hwnd != 0)
+        {
+            var spec = $"gfxcapture=hwnd={region.Hwnd}:capture_cursor={mouse}:max_framerate={_cfg.Fps},fps={_cfg.Fps}";
+            return new[] { "-f", "lavfi", "-i", spec };
+        }
 
         if (_useDesktopDuplication)
         {
